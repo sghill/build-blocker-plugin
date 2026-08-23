@@ -44,6 +44,9 @@ import static java.util.logging.Level.FINE;
 public class BuildBlockerQueueTaskDispatcher extends QueueTaskDispatcher {
 
     private static final Logger LOG = Logger.getLogger(BuildBlockerQueueTaskDispatcher.class.getName());
+    private static final String CLASS_NAME = BuildBlockerQueueTaskDispatcher.class.getName();
+    private static final String CHECK_ACCORDING_TO_PROPERTIES = "checkAccordingToProperties";
+    private static final String GET_BUILD_BLOCKER_PROPERTY = "getBuildBlockerProperty";
 
     private MonitorFactory monitorFactory;
 
@@ -139,22 +142,29 @@ public class BuildBlockerQueueTaskDispatcher extends QueueTaskDispatcher {
     }
 
     private Job checkAccordingToProperties(Node node, Queue.Item item, IBuildBlockerProperty properties) {
+        final boolean isFine = LOG.isLoggable(FINE);
         BlockingJobsMonitor jobsMonitor = monitorFactory.build(properties.getBlockingJobs());
 
         if (checkWasCalledInGlobalContext(node) && properties.getBlockLevel().isGlobal()) {
-            LOG.logp(FINE, getClass().getName(), "checkAccordingToProperties", "calling checkAllNodesForRunningBuilds");
+            if (isFine) {
+                LOG.logp(FINE, CLASS_NAME, CHECK_ACCORDING_TO_PROPERTIES, "calling checkAllNodesForRunningBuilds");
+            }
             Job checkAllNodesForRunningBuildsResult = jobsMonitor.checkAllNodesForRunningBuilds();
             if (foundBlocker(checkAllNodesForRunningBuildsResult)) {
                 return checkAllNodesForRunningBuildsResult;
             }
             if (properties.getScanQueueFor().isAll()) {
-                LOG.logp(FINE, getClass().getName(), "checkAccordingToProperties", "calling checkForQueueEntries");
+                if (isFine) {
+                    LOG.logp(FINE, CLASS_NAME, CHECK_ACCORDING_TO_PROPERTIES, "calling checkForQueueEntries");
+                }
                 Job checkForQueueEntriesResult = jobsMonitor.checkForQueueEntries(item);
                 if (foundBlocker(checkForQueueEntriesResult)) {
                     return checkForQueueEntriesResult;
                 }
             } else if (properties.getScanQueueFor().isBuildable()) {
-                LOG.logp(FINE, getClass().getName(), "checkAccordingToProperties", "calling checkForBuildableQueueEntries");
+                if (isFine) {
+                    LOG.logp(FINE, CLASS_NAME, CHECK_ACCORDING_TO_PROPERTIES, "calling checkForBuildableQueueEntries");
+                }
                 Job checkForBuildableQueueEntriesResult = jobsMonitor.checkForBuildableQueueEntries(item);
                 if (foundBlocker(checkForBuildableQueueEntriesResult)) {
                     return checkForBuildableQueueEntriesResult;
@@ -162,19 +172,25 @@ public class BuildBlockerQueueTaskDispatcher extends QueueTaskDispatcher {
             }
         }
         if (checkWasCalledInNodeContext(node) && properties.getBlockLevel().isNode() && !properties.getBlockLevel().isGlobal()) {
-            LOG.logp(FINE, getClass().getName(), "checkAccordingToProperties", "calling checkNodeForRunningBuilds");
+            if (isFine) {
+                LOG.logp(FINE, CLASS_NAME, CHECK_ACCORDING_TO_PROPERTIES, "calling checkNodeForRunningBuilds");
+            }
             Job checkNodeForRunningBuildsResult = jobsMonitor.checkNodeForRunningBuilds(node);
             if (foundBlocker(checkNodeForRunningBuildsResult)) {
                 return checkNodeForRunningBuildsResult;
             }
             if (properties.getScanQueueFor().isAll()) {
-                LOG.logp(FINE, getClass().getName(), "checkAccordingToProperties", "calling checkNodeForQueueEntries");
+                if (isFine) {
+                    LOG.logp(FINE, CLASS_NAME, CHECK_ACCORDING_TO_PROPERTIES, "calling checkNodeForQueueEntries");
+                }
                 Job checkNodeForQueueEntriesResult = jobsMonitor.checkNodeForQueueEntries(item, node);
                 if (foundBlocker(checkNodeForQueueEntriesResult)) {
                     return checkNodeForQueueEntriesResult;
                 }
             } else if (properties.getScanQueueFor().isBuildable()) {
-                LOG.logp(FINE, getClass().getName(), "checkAccordingToProperties", "calling checkNodeFOrBuildableQueueEntries");
+                if (isFine) {
+                    LOG.logp(FINE, CLASS_NAME, CHECK_ACCORDING_TO_PROPERTIES, "calling checkNodeFOrBuildableQueueEntries");
+                }
                 Job checkNodeForBuildableQueueEntriesResult = jobsMonitor.checkNodeForBuildableQueueEntries(item, node);
                 if (foundBlocker(checkNodeForBuildableQueueEntriesResult)) {
                     return checkNodeForBuildableQueueEntriesResult;
@@ -198,6 +214,7 @@ public class BuildBlockerQueueTaskDispatcher extends QueueTaskDispatcher {
 
     @CheckForNull
     private IBuildBlockerProperty getBuildBlockerProperty(Queue.Item item) {
+        final boolean isFine = LOG.isLoggable(FINE);
 
         if (!(item.task instanceof Job)) {
             if (!(item.task.getOwnerTask() instanceof Job<?, ?> ownerJob)) {
@@ -210,21 +227,29 @@ public class BuildBlockerQueueTaskDispatcher extends QueueTaskDispatcher {
         Job<?,?> job = (Job<?,?>) item.task;
         IBuildBlockerProperty property = job.getProperty(BuildBlockerProperty.class);
         if (property != null && property.isUseBuildBlocker()) {
-            LOG.logp(FINE, getClass().getName(), "getBuildBlockerProperty", "Found build blocker property on job " + job.getFullDisplayName());
+            if (isFine) {
+                LOG.logp(FINE, CLASS_NAME, GET_BUILD_BLOCKER_PROPERTY, "Found build blocker property on job " + job.getFullDisplayName());
+            }
             return property;
         }
 
         // Check property on parent
         try {
-            LOG.logp(FINE, getClass().getName(), "getBuildBlockerProperty", "checking parent getBuildBlockerFolderProperty");
+            if (isFine) {
+                LOG.logp(FINE, CLASS_NAME, GET_BUILD_BLOCKER_PROPERTY, "checking parent getBuildBlockerFolderProperty");
+            }
             property = BuildBlockerFolderProperty.getBuildBlockerFolderProperty(job);
             if (property != null && property.isUseBuildBlocker()) {
-                LOG.logp(FINE, getClass().getName(), "getBuildBlockerProperty", "Found build blocker property on parent of job " + job.getFullDisplayName());
+                if (isFine) {
+                    LOG.logp(FINE, CLASS_NAME, GET_BUILD_BLOCKER_PROPERTY, "Found build blocker property on parent of job " + job.getFullDisplayName());
+                }
                 return property;
             }
         }
         catch (NoClassDefFoundError | Exception e) {
-            LOG.logp(FINE, getClass().getName(), "getBuildBlockerProperty", "Unable to check parent for build blocker property. Make sure cloudbees-folder plugin is installed.", e);
+            if (isFine) {
+                LOG.logp(FINE, CLASS_NAME, GET_BUILD_BLOCKER_PROPERTY, "Unable to check parent for build blocker property. Make sure cloudbees-folder plugin is installed.", e);
+            }
         }
 
         return null;
